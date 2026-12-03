@@ -25,4 +25,9 @@
     <string name="fact_doi">DOI</string>
     <string name="fact_issn">ISSN</string>
     <string name="action_open_full_text">Читать полный текст</string>
+    <string name="favorites">Избранное</string>
+    <string name="favorites_empty">В избранном пока нет статей</string>
+    <string name="favorite_add">В избранное</string>
+    <string name="favorite_remove">Убрать из избранного</string>
+    <string name="offline_catalog">Нет сети · сохранённые статьи</string>
 </resources>
