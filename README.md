@@ -60,7 +60,7 @@ Compose Hot Reload качает JetBrains Runtime. Пока окно прило�
 |------------|------------|
 | Корутины + StateFlow | ViewModel + `StateFlow` |
 | `CancellationException` не глотать | проброс в `catch` |
-| HTTP под Android / JVM / wasm | Ktor OkHttp / CIO / CIO-wasm |
+| HTTP под Android / JVM / wasm | Ktor OkHttp / CIO / Js (Fetch API) |
 | DTO ≠ модель экрана, `ignoreUnknownKeys` | `data/remote` → mapper → `Article` |
 | Тяжёлая работа не на UI | `Dispatchers.Default` |
 | Экраны: state + колбэки | list / detail / journal |
