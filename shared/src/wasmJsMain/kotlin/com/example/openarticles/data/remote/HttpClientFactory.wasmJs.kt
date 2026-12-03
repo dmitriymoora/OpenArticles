@@ -1,6 +1,6 @@
 package com.example.openarticles.data.remote
 
 import io.ktor.client.engine.HttpClientEngineFactory
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.js.Js
 
-internal actual fun platformHttpEngine(): HttpClientEngineFactory<*> = CIO
+internal actual fun platformHttpEngine(): HttpClientEngineFactory<*> = Js

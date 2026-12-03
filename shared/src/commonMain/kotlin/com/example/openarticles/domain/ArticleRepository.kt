@@ -1,8 +1,12 @@
 package com.example.openarticles.domain
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class ArticlePage(
     val articles: List<Article>,
     val total: Int,
+    val fromCache: Boolean = false,
 )
 
 interface ArticleRepository {
