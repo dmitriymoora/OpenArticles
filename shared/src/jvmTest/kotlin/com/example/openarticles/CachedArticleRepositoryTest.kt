@@ -5,6 +5,7 @@ import com.example.openarticles.data.FAVORITES_KEY
 import com.example.openarticles.domain.Article
 import com.example.openarticles.domain.ArticlePage
 import com.example.openarticles.domain.ArticleRepository
+import com.example.openarticles.domain.ArticleSourceUnavailableException
 import com.example.openarticles.domain.Journal
 import com.example.openarticles.storage.StringStore
 import com.example.openarticles.storage.encode
@@ -25,7 +26,7 @@ class CachedArticleRepositoryTest {
         val remote = Source()
         assertFalse(CachedArticleRepository(remote, store).getArticlesPage("").fromCache)
         store.encode(FAVORITES_KEY, listOf(article.copy(id = "favorite")))
-        remote.failure = IllegalStateException("offline")
+        remote.failure = ArticleSourceUnavailableException(java.io.IOException("offline"))
 
         val restarted = CachedArticleRepository(remote, store)
         val catalog = restarted.getArticlesPage("")
@@ -33,8 +34,8 @@ class CachedArticleRepositoryTest {
         assertEquals(listOf(article), catalog.articles)
         assertEquals(article, restarted.getArticle("id"))
         assertEquals("favorite", restarted.getArticle("favorite")?.id)
-        assertFailsWith<IllegalStateException> { restarted.getArticlesPage("other query") }
-        assertFailsWith<IllegalStateException> { restarted.getArticlesPage("", skip = 20) }
+        assertFailsWith<ArticleSourceUnavailableException> { restarted.getArticlesPage("other query") }
+        assertFailsWith<ArticleSourceUnavailableException> { restarted.getArticlesPage("", skip = 20) }
     }
 
     @Test
@@ -43,10 +44,12 @@ class CachedArticleRepositoryTest {
         val remote = Source()
         val repository = CachedArticleRepository(remote, store)
         store.write("catalog", "invalid json")
-        remote.failure = IllegalStateException("offline")
-        assertFailsWith<IllegalStateException> { repository.getArticlesPage("") }
+        remote.failure = ArticleSourceUnavailableException(java.io.IOException("offline"))
+        assertFailsWith<ArticleSourceUnavailableException> { repository.getArticlesPage("") }
         remote.failure = null
         repository.getArticlesPage("")
+        remote.failure = kotlinx.serialization.SerializationException("invalid response")
+        assertFailsWith<kotlinx.serialization.SerializationException> { repository.getArticlesPage("") }
         remote.failure = CancellationException("cancelled")
         assertFailsWith<CancellationException> { repository.getArticlesPage("") }
     }
@@ -71,8 +74,8 @@ class CachedArticleRepositoryTest {
 
     private class MemoryStore : StringStore {
         private val entries = mutableMapOf<String, String>()
-        override fun read(key: String): String? = entries[key]
-        override fun write(key: String, value: String) {
+        override suspend fun read(key: String): String? = entries[key]
+        override suspend fun write(key: String, value: String) {
             entries[key] = value
         }
     }

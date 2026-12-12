@@ -30,4 +30,9 @@
     <string name="favorite_add">В избранное</string>
     <string name="favorite_remove">Убрать из избранного</string>
     <string name="offline_catalog">Нет сети · сохранённые статьи</string>
+    <string name="select_article">Выберите статью из списка</string>
+    <string name="next_page_error">Не удалось загрузить следующую страницу</string>
+    <string name="export_favorites">Экспорт избранного</string>
+    <string name="export_saved">Файл сохранён · %1$s</string>
+    <string name="export_error">Не удалось сохранить файл. Попробуйте ещё раз.</string>
 </resources>

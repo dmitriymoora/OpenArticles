@@ -2,6 +2,10 @@ package com.example.openarticles.storage
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -10,12 +14,18 @@ import java.nio.file.StandardCopyOption
 internal actual fun rememberStringStore(): StringStore = remember {
     val directory = Path.of(System.getProperty("user.home"), ".open-articles")
     object : StringStore {
-        override fun read(key: String): String? {
+        private val writes = Mutex()
+
+        override suspend fun read(key: String): String? = withContext(Dispatchers.IO) {
             val file = directory.resolve(key)
-            return if (Files.exists(file)) Files.readString(file) else null
+            if (Files.exists(file)) Files.readString(file) else null
         }
 
-        override fun write(key: String, value: String) {
+        override suspend fun write(key: String, value: String) = writes.withLock {
+            withContext(Dispatchers.IO) { writeFile(key, value) }
+        }
+
+        private fun writeFile(key: String, value: String) {
             Files.createDirectories(directory)
             val temporary = Files.createTempFile(directory, "store-", ".tmp")
             try {

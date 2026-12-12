@@ -11,8 +11,8 @@ internal actual fun rememberStringStore(): StringStore {
     return remember(context) {
         val preferences = context.getSharedPreferences("open-articles", Context.MODE_PRIVATE)
         object : StringStore {
-            override fun read(key: String): String? = preferences.getString(key, null)
-            override fun write(key: String, value: String) {
+            override suspend fun read(key: String): String? = preferences.getString(key, null)
+            override suspend fun write(key: String, value: String) {
                 preferences.edit().putString(key, value).apply()
             }
         }

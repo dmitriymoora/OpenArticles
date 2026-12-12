@@ -30,4 +30,9 @@
     <string name="favorite_add">Add to favorites</string>
     <string name="favorite_remove">Remove from favorites</string>
     <string name="offline_catalog">Offline · cached articles</string>
+    <string name="select_article">Select an article from the list</string>
+    <string name="next_page_error">Could not load the next page</string>
+    <string name="export_favorites">Export favorites</string>
+    <string name="export_saved">File saved · %1$s</string>
+    <string name="export_error">Could not save the file. Please try again.</string>
 </resources>

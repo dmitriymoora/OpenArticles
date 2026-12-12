@@ -8,8 +8,8 @@ import platform.Foundation.NSUserDefaults
 internal actual fun rememberStringStore(): StringStore = remember {
     val preferences = NSUserDefaults.standardUserDefaults
     object : StringStore {
-        override fun read(key: String): String? = preferences.stringForKey(key)
-        override fun write(key: String, value: String) {
+        override suspend fun read(key: String): String? = preferences.stringForKey(key)
+        override suspend fun write(key: String, value: String) {
             preferences.setObject(value, forKey = key)
         }
     }

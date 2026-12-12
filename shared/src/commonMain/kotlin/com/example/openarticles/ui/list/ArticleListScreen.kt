@@ -40,6 +40,7 @@ import openarticles.shared.generated.resources.action_clear
 import openarticles.shared.generated.resources.action_retry
 import openarticles.shared.generated.resources.nothing_found
 import openarticles.shared.generated.resources.offline_catalog
+import openarticles.shared.generated.resources.next_page_error
 import openarticles.shared.generated.resources.search_hint
 import org.jetbrains.compose.resources.stringResource
 
@@ -169,7 +170,8 @@ private fun ArticleList(
         }
         if (loadMoreFailed) {
             item(key = "retry-more", span = { GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(Res.string.next_page_error))
                     Button(onClick = onLoadMore) {
                         Text(stringResource(Res.string.action_retry))
                     }

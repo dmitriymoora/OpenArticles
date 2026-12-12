@@ -27,7 +27,8 @@ fun AppTopBar(
     onToggleTheme: () -> Unit,
     onToggleLanguage: () -> Unit,
     onBack: (() -> Unit)? = null,
-    onFavorites: (() -> Unit)? = null,
+    showFavorites: Boolean,
+    onFavorites: () -> Unit,
 ) {
     TopAppBar(
         title = { Text(stringResource(Res.string.app_name)) },
@@ -42,7 +43,7 @@ fun AppTopBar(
             }
         },
         actions = {
-            if (onFavorites != null) {
+            if (showFavorites) {
                 IconButton(onClick = onFavorites) {
                     Icon(Icons.Filled.Bookmark, contentDescription = stringResource(Res.string.favorites))
                 }

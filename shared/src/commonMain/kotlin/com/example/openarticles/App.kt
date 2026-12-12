@@ -13,14 +13,20 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
@@ -52,15 +58,42 @@ import com.example.openarticles.ui.list.ArticleListViewModel
 import openarticles.shared.generated.resources.Res
 import openarticles.shared.generated.resources.favorite_add
 import openarticles.shared.generated.resources.favorite_remove
+import openarticles.shared.generated.resources.select_article
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private fun paneMetadata(screen: Screen, backStack: List<Screen>): Map<String, Any> {
+    if (screen == Screen.ArticleList || screen == Screen.Favorites) {
+        return ListDetailSceneStrategy.listPane(sceneKey = screen.toString()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(Res.string.select_article))
+            }
+        }
+    }
+    val detailIndex = backStack.indexOfLast { it === screen }
+    val fromFavorites = backStack.indexOf(Screen.Favorites) in 0 until detailIndex
+    val list = if (fromFavorites) Screen.Favorites else Screen.ArticleList
+    return ListDetailSceneStrategy.detailPane(sceneKey = list.toString())
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun App() {
     val store = rememberStringStore()
     val repository: ArticleRepository = remember(store) { CachedArticleRepository(DoajArticleRepository(), store) }
-    var isDark by remember(store) { mutableStateOf(store.decode<Boolean>("dark-theme") ?: false) }
-    var language by remember(store) { mutableStateOf(store.decode<String>("language") ?: "ru") }
-    var favorites by remember(store) { mutableStateOf(store.decode<List<Article>>(FAVORITES_KEY).orEmpty()) }
+    val scope = rememberCoroutineScope()
+    var isDark by remember(store) { mutableStateOf(false) }
+    var language by remember(store) { mutableStateOf("ru") }
+    var favorites by remember(store) { mutableStateOf(emptyList<Article>()) }
+    var preferencesLoaded by remember(store) { mutableStateOf(false) }
+    LaunchedEffect(store) {
+        isDark = store.decode<Boolean>("dark-theme") ?: false
+        language = store.decode<String>("language") ?: "ru"
+        favorites = store.decode<List<Article>>(FAVORITES_KEY).orEmpty()
+        preferencesLoaded = true
+    }
+    if (!preferencesLoaded) return
     val initialScreen = remember { browserScreen() }
     var hasSyntheticRoot by remember { mutableStateOf(initialScreen != Screen.ArticleList) }
     val backStack = remember {
@@ -105,15 +138,14 @@ fun App() {
                         isDark = isDark,
                         onToggleTheme = {
                             isDark = !isDark
-                            store.encode("dark-theme", isDark)
+                            scope.launch { store.encode("dark-theme", isDark) }
                         },
                         onToggleLanguage = {
                             language = if (language == "ru") "en" else "ru"
-                            store.encode("language", language)
+                            scope.launch { store.encode("language", language) }
                         },
-                        onFavorites = if (Screen.Favorites in backStack) null else {
-                            { open(Screen.Favorites) }
-                        },
+                        showFavorites = Screen.Favorites !in backStack,
+                        onFavorites = { if (Screen.Favorites !in backStack) open(Screen.Favorites) },
                         onBack = if (backStack.size > 1) goBack else null,
                     )
                 },
@@ -121,6 +153,7 @@ fun App() {
                 // Padding на экранах, не на NavDisplay — иначе slide обрезается наполовину
                 NavDisplay(
                     backStack = backStack,
+                    sceneStrategies = listOf(rememberListDetailSceneStrategy<Screen>()),
                     modifier = Modifier.fillMaxSize(),
                     onBack = goBack,
                     transitionSpec = {
@@ -136,8 +169,9 @@ fun App() {
                             (slideOutHorizontally { it } + fadeOut())
                     },
                     entryProvider = { screen ->
+                        val metadata = paneMetadata(screen, backStack)
                         when (screen) {
-                            Screen.ArticleList -> NavEntry(screen) {
+                            Screen.ArticleList -> NavEntry(screen, metadata = metadata) {
                                 val viewModel = viewModel { ArticleListViewModel(repository) }
                                 val state by viewModel.state.collectAsState()
                                 Box(Modifier.fillMaxSize().padding(padding)) {
@@ -150,7 +184,7 @@ fun App() {
                                 }
                             }
 
-                            Screen.Favorites -> NavEntry(screen) {
+                            Screen.Favorites -> NavEntry(screen, metadata = metadata) {
                                 FavoritesScreen(
                                     articles = favorites,
                                     onArticleClick = { open(Screen.ArticleDetail(it)) },
@@ -158,7 +192,7 @@ fun App() {
                                 )
                             }
 
-                            is Screen.ArticleDetail -> NavEntry(screen) {
+                            is Screen.ArticleDetail -> NavEntry(screen, metadata = metadata) {
                                 val viewModel = viewModel(key = "detail-${screen.id}") {
                                     ArticleDetailViewModel(screen.id, repository)
                                 }
@@ -174,7 +208,7 @@ fun App() {
                                             } else {
                                                 favorites + article
                                             }
-                                            store.encode(FAVORITES_KEY, favorites)
+                                            scope.launch { store.encode(FAVORITES_KEY, favorites) }
                                         }) {
                                             Text(stringResource(if (saved) Res.string.favorite_remove else Res.string.favorite_add))
                                         }
@@ -189,7 +223,7 @@ fun App() {
                                 }
                             }
 
-                            is Screen.JournalDetail -> NavEntry(screen) {
+                            is Screen.JournalDetail -> NavEntry(screen, metadata = metadata) {
                                 val viewModel = viewModel(key = "journal-${screen.issn}") {
                                     JournalDetailViewModel(screen.issn, repository)
                                 }
