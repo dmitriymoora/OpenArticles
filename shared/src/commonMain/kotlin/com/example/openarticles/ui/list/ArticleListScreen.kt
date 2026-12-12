@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
@@ -21,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -36,19 +39,21 @@ import openarticles.shared.generated.resources.Res
 import openarticles.shared.generated.resources.action_clear
 import openarticles.shared.generated.resources.action_retry
 import openarticles.shared.generated.resources.nothing_found
+import openarticles.shared.generated.resources.offline_catalog
+import openarticles.shared.generated.resources.next_page_error
 import openarticles.shared.generated.resources.search_hint
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ArticleListScreen(
     state: ArticleListState,
-    listState: LazyListState,
+    listState: LazyGridState,
     onIntent: (ArticleListIntent) -> Unit,
     onArticleClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+        Column(Modifier.widthIn(max = 1160.dp).fillMaxSize()) {
             SearchField(
                 query = state.query,
                 onQueryChange = { onIntent(ArticleListIntent.QueryChanged(it)) },
@@ -57,7 +62,19 @@ fun ArticleListScreen(
             )
             when (val content = state.content) {
                 ArticleListContent.Loading -> CenterBox { CircularProgressIndicator() }
-                is ArticleListContent.Loaded ->
+                is ArticleListContent.Loaded -> {
+                    if (content.fromCache) {
+                        TextButton(
+                            onClick = { onIntent(ArticleListIntent.Retry) },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Text(stringResource(Res.string.offline_catalog))
+                            Text(
+                                stringResource(Res.string.action_retry),
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
                     if (content.articles.isEmpty()) {
                         CenterBox { Text(stringResource(Res.string.nothing_found)) }
                     } else {
@@ -66,10 +83,12 @@ fun ArticleListScreen(
                             listState = listState,
                             hasMore = content.hasMore,
                             isLoadingMore = content.isLoadingMore,
+                            loadMoreFailed = content.loadMoreFailed,
                             onLoadMore = { onIntent(ArticleListIntent.LoadMore) },
                             onArticleClick = onArticleClick,
                         )
                     }
+                }
                 is ArticleListContent.Error -> CenterBox {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -119,15 +138,16 @@ private fun SearchField(
 @Composable
 private fun ArticleList(
     articles: List<Article>,
-    listState: LazyListState,
+    listState: LazyGridState,
     hasMore: Boolean,
     isLoadingMore: Boolean,
+    loadMoreFailed: Boolean,
     onLoadMore: () -> Unit,
     onArticleClick: (String) -> Unit,
 ) {
-    val shouldLoadMore by remember(listState, articles.size, hasMore, isLoadingMore) {
+    val shouldLoadMore by remember(listState, articles.size, hasMore, isLoadingMore, loadMoreFailed) {
         derivedStateOf {
-            if (!hasMore || isLoadingMore || articles.isEmpty()) return@derivedStateOf false
+            if (!hasMore || isLoadingMore || loadMoreFailed || articles.isEmpty()) return@derivedStateOf false
             val info = listState.layoutInfo
             val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
             lastVisible >= articles.lastIndex - LOAD_MORE_THRESHOLD
@@ -138,7 +158,9 @@ private fun ArticleList(
         if (shouldLoadMore) onLoadMore()
     }
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 340.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -146,8 +168,18 @@ private fun ArticleList(
         items(articles, key = { it.id }) { article ->
             ArticleCard(article = article, onClick = onArticleClick)
         }
+        if (loadMoreFailed) {
+            item(key = "retry-more", span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(Res.string.next_page_error))
+                    Button(onClick = onLoadMore) {
+                        Text(stringResource(Res.string.action_retry))
+                    }
+                }
+            }
+        }
         if (isLoadingMore) {
-            item(key = "loading-more") {
+            item(key = "loading-more", span = { GridItemSpan(maxLineSpan) }) {
                 Box(
                     Modifier
                         .fillMaxWidth()

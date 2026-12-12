@@ -3,6 +3,8 @@ package com.example.openarticles.ui.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.openarticles.domain.ArticleRepository
+import com.example.openarticles.domain.ArticlePage
+import com.example.openarticles.domain.ArticleSourceUnavailableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,19 +38,19 @@ class ArticleListViewModel(
     }
 
     private fun search(query: String, withDelay: Boolean) {
-        _state.update { it.copy(query = query) }
+        _state.update { it.copy(query = query, content = ArticleListContent.Loading) }
         loadMoreJob?.cancel()
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             if (withDelay) delay(SEARCH_DELAY_MS)
-            _state.update { it.copy(content = ArticleListContent.Loading) }
             try {
                 val page = repository.getArticlesPage(query, skip = 0)
                 _state.update {
                     it.copy(
                         content = ArticleListContent.Loaded(
                             articles = page.articles,
-                            hasMore = page.articles.size < page.total,
+                            hasMore = !page.fromCache && page.articles.isNotEmpty() && page.articles.size < page.total,
+                            fromCache = page.fromCache,
                         ),
                     )
                 }
@@ -67,14 +69,14 @@ class ArticleListViewModel(
         if (!current.hasMore || current.isLoadingMore) return
         if (loadMoreJob?.isActive == true) return
 
+        val query = _state.value.query
         loadMoreJob = viewModelScope.launch {
             _state.update {
                 val loaded = it.content as? ArticleListContent.Loaded ?: return@update it
-                it.copy(content = loaded.copy(isLoadingMore = true))
+                it.copy(content = loaded.copy(isLoadingMore = true, loadMoreFailed = false))
             }
             try {
-                val skip = current.articles.size
-                val page = repository.getArticlesPage(_state.value.query, skip = skip)
+                val page = loadNextPage(query, skip = current.articles.size)
                 _state.update {
                     val loaded = it.content as? ArticleListContent.Loaded ?: return@update it
                     val merged = loaded.articles + page.articles
@@ -91,13 +93,25 @@ class ArticleListViewModel(
             } catch (e: Exception) {
                 _state.update {
                     val loaded = it.content as? ArticleListContent.Loaded ?: return@update it
-                    it.copy(content = loaded.copy(isLoadingMore = false))
+                    it.copy(content = loaded.copy(isLoadingMore = false, loadMoreFailed = true))
                 }
             }
         }
     }
 
+    private suspend fun loadNextPage(query: String, skip: Int): ArticlePage {
+        for (retryDelay in RETRY_DELAYS_MS) {
+            try {
+                return repository.getArticlesPage(query, skip)
+            } catch (_: ArticleSourceUnavailableException) {
+                delay(retryDelay)
+            }
+        }
+        return repository.getArticlesPage(query, skip)
+    }
+
     private companion object {
+        val RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L)
         const val SEARCH_DELAY_MS = 400L
     }
 }

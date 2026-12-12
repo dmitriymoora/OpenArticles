@@ -20,6 +20,8 @@ sealed interface ArticleListContent {
         val articles: List<Article>,
         val hasMore: Boolean,
         val isLoadingMore: Boolean = false,
+        val fromCache: Boolean = false,
+        val loadMoreFailed: Boolean = false,
     ) : ArticleListContent
 
     data class Error(val message: String) : ArticleListContent
